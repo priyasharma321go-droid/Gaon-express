@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="hi-Latn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gaon Express Demo Order</title>
+<meta name="claude:search" content="Demo grocery ordering page in Hinglish. Pick vegetables, grocery and snacks, see the total with delivery charge added automatically, and send the order as a WhatsApp message. A simple village delivery shop, like a mini quick-commerce app.">
+<style>
+:root{--bg:#f6f7f2;--card:#fff;--ink:#1d2a1f;--mut:#66735f;--ac:#1b7a3d}
+@media(prefers-color-scheme:dark){:root{--bg:#121712;--card:#1c231c;--ink:#e9efe6;--mut:#9aa893;--ac:#2f9e56}}
+body{margin:0 auto;max-width:520px;padding:16px 16px 130px;background:var(--bg);color:var(--ink);font:16px system-ui,sans-serif}
+h1{margin:0;font-size:24px}h2{font-size:17px;margin:20px 0 8px}p{color:var(--mut);margin:4px 0}
+.it,input,textarea{background:var(--card);border-radius:12px}
+.it{display:flex;align-items:center;gap:8px;padding:10px 12px;margin-bottom:6px}.it span{flex:1}.it small{display:block;color:var(--mut)}
+button{border:0;border-radius:8px;background:var(--ac);color:#fff;font:600 16px system-ui;min-width:36px;height:36px}
+input,textarea{box-sizing:border-box;width:100%;border:1px solid #8886;padding:11px;margin-bottom:8px;color:var(--ink);font:inherit}
+footer{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid #8884;padding:10px 16px}
+footer div{max-width:520px;margin:auto}footer button{width:100%;height:46px;margin-top:6px}
+a{color:var(--ac)}
+</style>
+</head>
+<body>
+<h1>🛵 Gaon Express</h1>
+<p>Demo: naam aur rate sirf example hain.</p>
+<p><b>₹20 delivery · ₹200 ya zyada par FREE</b></p>
+<input id="find" type="search" placeholder="🔍 Item dhoondo (jaise aloo, atta)" aria-label="Item search" style="margin-top:8px">
+<p id="none" hidden>Ye item nahi mila.</p>
+<div id="list"></div>
+<h2>Aapki detail</h2>
+<input id="nm" placeholder="Naam" aria-label="Naam">
+<textarea id="ad" rows="2" placeholder="Ghar ka pata, mohalla aur paas ki pehchaan (mandir, school)" aria-label="Pata"></textarea>
+<p>📍 Order bhejne ke baad WhatsApp me 📎 → Location se apni location bhi bhejein.</p>
+<h2>Payment</h2>
+<p><b id="ono"></b></p>
+<p><label><input type="radio" name="pay" value="Cash" checked style="width:auto"> Cash (delivery par)</label></p>
+<p><label><input type="radio" name="pay" value="UPI" style="width:auto"> UPI</label></p>
+<div class="it"><span><small>UPI ID</small><b id="upi">Shahjakir@ybl</b></span><button id="copy" style="padding:0 12px">Copy</button></div>
+<div id="qrbox" style="text-align:center">
+<div id="qr" style="background:#fff;padding:8px;border-radius:12px;display:inline-block;width:220px"></div>
+<p id="qrtext"></p>
+</div>
+<p id="msg" role="status"></p>
+<footer><div><span id="sum"></span><button id="go">WhatsApp pe order bhejo</button></div></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script>
+const SHOP={number:"918975994529",upi:"Shahjakir@ybl",fee:20,freeAt:200};
+const ITEMS={"Sabzi":[["Aloo","1 kg",30],["Pyaz","1 kg",40],["Tamatar","500 g",25],["Hari mirch","100 g",10],["Gobhi","1 pc",30]],
+"Grocery":[["Atta","5 kg",220],["Chawal","1 kg",55],["Toor dal","500 g",80],["Sarson tel","1 L",170],["Cheeni","1 kg",48],["Namak","1 kg",25]],
+"Snacks":[["Namkeen","200 g",50],["Biscuit","1 pack",10],["Chips","1 pack",20],["Cold drink","750 ml",40]]};
+const all=Object.values(ITEMS).flat(),$=i=>document.getElementById(i);
+let q={},sent=false;
+const newNo=()=>1000+Math.floor(Math.random()*9000);
+let no=newNo();
+for(const[cat,arr]of Object.entries(ITEMS)){
+ const h=document.createElement("h2");h.textContent=cat;$("list").append(h);
+ for(const[n,u,p]of arr){
+  const i=all.findIndex(a=>a[0]===n),d=document.createElement("div");d.className="it";
+  d.innerHTML=`<span>${n}<small>${u} · ₹${p}</small></span><button aria-label="${n} kam karo">−</button><b id="q${i}">0</b><button aria-label="${n} jodo">+</button>`;
+  const[m,pl]=d.querySelectorAll("button");
+  m.onclick=()=>{q[i]=Math.max(0,(q[i]||0)-1);changed()};pl.onclick=()=>{q[i]=(q[i]||0)+1;changed()};
+  $("list").append(d);
+ }
+}
+$("find").oninput=()=>{
+ const s=$("find").value.trim().toLowerCase();let found=0,head,n=0;
+ for(const el of $("list").children){
+  if(el.tagName==="H2"){head=el;head.hidden=true;continue}
+  const show=(head.textContent+" "+el.querySelector("span").textContent).toLowerCase().includes(s);
+  el.style.display=show?"":"none";if(show){head.hidden=false;found++}
+ }
+ $("none").hidden=found>0;
+};
+function totals(){const sub=all.reduce((s,a,i)=>s+a[2]*(q[i]||0),0),fee=sub&&sub<SHOP.freeAt?SHOP.fee:0;return{sub,fee,total:sub+fee}}
+function changed(){if(sent){no=newNo();sent=false}draw()}
+function draw(){
+ $("ono").textContent="Order number: #"+no;
+ all.forEach((a,i)=>$("q"+i).textContent=q[i]||0);
+ const t=totals();
+ $("sum").innerHTML=`Saamaan ₹${t.sub} + Delivery ₹${t.fee} = <b>Total ₹${t.total}</b>`;
+ if(window.qrcode){
+  const c=qrcode(0,"M");
+  c.addData(`upi://pay?pa=${SHOP.upi}&pn=Dukaan&cu=INR&tn=Order%20${no}`+(t.sub?`&am=${t.total}`:""));c.make();
+  $("qr").innerHTML=c.createSvgTag({cellSize:4,margin:4,scalable:true});
+  $("qrtext").textContent=(t.sub?`QR me ₹${t.total} bhara hua hai. `:"")+"Isi phone se pay karna ho to screenshot lekar UPI app me gallery se scan karein, ya UPI ID copy karein.";
+ }else $("qrbox").hidden=true;
+}
+$("go").onclick=()=>{
+ const t=totals(),nm=$("nm").value.trim(),ad=$("ad").value.trim();
+ if(!t.sub||!nm||!ad){$("msg").textContent="Pehle item chuno, phir naam aur pata likho.";$("msg").scrollIntoView();return}
+ const lines=all.map((a,i)=>q[i]?`• ${a[0]} (${a[1]}) x ${q[i]} = ₹${a[2]*q[i]}`:null).filter(Boolean);
+ const text=`Naya order #${no}\n${lines.join("\n")}\nSaamaan: ₹${t.sub}\nDelivery: ₹${t.fee}\nTotal: ₹${t.total}\nPayment: ${document.querySelector("[name=pay]:checked").value}\nNaam: ${nm}\nPata: ${ad}`;
+ const url=`https://wa.me/${SHOP.number}?text=${encodeURIComponent(text)}`;
+ $("msg").innerHTML="";const a=document.createElement("a");a.href=url;a.target="_blank";a.rel="noopener";a.textContent="WhatsApp nahi khula? Yahan dabao";$("msg").append(a);
+ a.click();sent=true;
+};
+$("copy").onclick=async()=>{try{await navigator.clipboard.writeText(SHOP.upi);$("copy").textContent="Copied ✓"}catch(e){$("copy").textContent="ID dabake copy karein"}};
+function start(s){if(s&&s.q){q=s.q;no=s.no||no;sent=!!s.sent;$("nm").value=s.nm;$("ad").value=s.ad;if(s.pay)document.querySelector(`[name=pay][value=${s.pay}]`).checked=true}draw()}
+window.claude?.hot?.snapshot(()=>({q,no,sent,nm:$("nm").value,ad:$("ad").value,pay:document.querySelector("[name=pay]:checked").value}));
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+</script>
+</body>
+</html>
